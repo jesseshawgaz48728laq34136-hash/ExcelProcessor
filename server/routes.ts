@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import * as XLSX from "xlsx";
@@ -109,7 +109,7 @@ export async function registerRoutes(
     }
   });
 
-  app.use((err: Error, req: Express.Request, res: Express.Response, next: Express.NextFunction) => {
+  app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return res.status(400).json({
