@@ -68,10 +68,21 @@ export async function registerRoutes(
             : `Column_${idx + 1}`
         );
         
-        const data = jsonData.slice(1).map((row) => {
+        const idColumnIndex = headers.findIndex(h => 
+          h.toLowerCase() === 'id' || 
+          h.toLowerCase() === 'stt' || 
+          h.toLowerCase() === 'no' ||
+          h.toLowerCase() === 'số thứ tự'
+        );
+        
+        const data = jsonData.slice(1).map((row, rowIndex) => {
           const rowData: Record<string, unknown> = {};
           headers.forEach((header, idx) => {
-            rowData[header] = (row as unknown[])[idx];
+            if (idx === idColumnIndex) {
+              rowData[header] = rowIndex + 1;
+            } else {
+              rowData[header] = (row as unknown[])[idx];
+            }
           });
           return rowData;
         });
