@@ -327,15 +327,28 @@ export default function Home() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                   <FileText className="w-4 h-4" />
-                  API Usage Example
+                  API Usage Examples
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="bg-muted rounded-md p-4 overflow-x-auto">
-                  <pre className="text-xs font-mono text-foreground">
+              <CardContent className="space-y-4">
+                <div>
+                  <p className="text-xs text-muted-foreground mb-2">Get JSON response:</p>
+                  <div className="bg-muted rounded-md p-4 overflow-x-auto">
+                    <pre className="text-xs font-mono text-foreground">
 {`curl -X POST -F "file=@yourfile.xlsx" \\
   ${typeof window !== 'undefined' ? window.location.origin : ''}/api/upload`}
-                  </pre>
+                    </pre>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground mb-2">Download processed Excel file (ID column starts from 1):</p>
+                  <div className="bg-muted rounded-md p-4 overflow-x-auto">
+                    <pre className="text-xs font-mono text-foreground">
+{`curl -X POST -F "file=@yourfile.xlsx" \\
+  -o processed.xlsx \\
+  ${typeof window !== 'undefined' ? window.location.origin : ''}/api/upload/download`}
+                    </pre>
+                  </div>
                 </div>
               </CardContent>
             </Card>

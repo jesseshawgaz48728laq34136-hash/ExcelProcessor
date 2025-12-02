@@ -1,7 +1,7 @@
 # Excel Processor - Web Application
 
 ## Overview
-A web application that receives HTTP POST requests with Excel files (.xlsx, .xls), processes them, and returns structured JSON data. The application provides both a user-friendly web interface and a REST API endpoint.
+A web application that receives HTTP POST requests with Excel files (.xlsx, .xls), processes them (re-indexes ID column starting from 1), and returns either structured JSON data or a processed Excel file.
 
 ## Current State
 - **Status**: MVP Complete
@@ -18,7 +18,7 @@ A web application that receives HTTP POST requests with Excel files (.xlsx, .xls
 
 ### Backend (Express + TypeScript)
 - **Location**: `server/`
-- **Routes**: `server/routes.ts` - API endpoint for file upload
+- **Routes**: `server/routes.ts` - API endpoints for file upload and processing
 - **Entry**: `server/index.ts`
 
 ### Shared
@@ -27,7 +27,7 @@ A web application that receives HTTP POST requests with Excel files (.xlsx, .xls
 ## API Endpoints
 
 ### POST /api/upload
-Upload and process an Excel file.
+Upload and process an Excel file, returns JSON response.
 
 **Request**:
 - Content-Type: `multipart/form-data`
@@ -45,9 +45,9 @@ Upload and process an Excel file.
       "name": "Sheet1",
       "rowCount": 100,
       "columnCount": 5,
-      "headers": ["A", "B", "C", "D", "E"],
+      "headers": ["ID", "Name", "Value"],
       "data": [
-        {"A": "value1", "B": "value2", ...}
+        {"ID": 1, "Name": "Item 1", "Value": 100}
       ]
     }
   ],
@@ -55,20 +55,32 @@ Upload and process an Excel file.
 }
 ```
 
-**Error Response**:
-```json
-{
-  "success": false,
-  "fileName": "",
-  "fileSize": 0,
-  "sheets": [],
-  "processingTime": 0,
-  "error": "Error message"
-}
+### POST /api/upload/download
+Upload and process an Excel file, returns processed Excel file as download.
+
+**Request**:
+- Content-Type: `multipart/form-data`
+- Body: `file` - Excel file (.xlsx, .xls)
+- Max file size: 10MB
+
+**Response**:
+- Content-Type: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+- Content-Disposition: `attachment; filename="originalname-processed.xlsx"`
+- Body: Binary Excel file with ID column re-indexed from 1
+
+**Usage Example**:
+```bash
+curl -X POST -F "file=@yourfile.xlsx" -o processed.xlsx \
+  https://your-app-url/api/upload/download
 ```
 
+## Processing Features
+- **ID Column Re-indexing**: Columns named "ID", "STT", "No", or "Số thứ tự" are automatically re-numbered starting from 1
+- **Multiple Sheets**: All sheets in the workbook are processed
+- **Header Detection**: First row is treated as headers
+
 ## Key Dependencies
-- **xlsx**: Excel file parsing
+- **xlsx**: Excel file parsing and writing
 - **multer**: File upload handling
 - **express**: Backend server
 - **react**: Frontend framework
