@@ -1,16 +1,149 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import multer from "multer";
+import * as XLSX from "xlsx";
+import type { ExcelProcessResult, SheetData } from "@shared/schema";
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedMimes = [
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+    ];
+    const allowedExtensions = ['.xlsx', '.xls'];
+    const ext = file.originalname.toLowerCase().slice(file.originalname.lastIndexOf('.'));
+    
+    if (allowedMimes.includes(file.mimetype) || allowedExtensions.includes(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only Excel files (.xlsx, .xls) are allowed.'));
+    }
+  },
+});
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  app.post('/api/upload', upload.single('file'), async (req, res) => {
+    const startTime = Date.now();
+    
+    try {
+      if (!req.file) {
+        const result: ExcelProcessResult = {
+          success: false,
+          fileName: '',
+          fileSize: 0,
+          sheets: [],
+          processingTime: Date.now() - startTime,
+          error: 'No file uploaded. Please provide an Excel file.',
+        };
+        return res.status(400).json(result);
+      }
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+      const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+      
+      const sheets: SheetData[] = workbook.SheetNames.map((sheetName) => {
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as unknown[][];
+        
+        if (jsonData.length === 0) {
+          return {
+            name: sheetName,
+            rowCount: 0,
+            columnCount: 0,
+            headers: [],
+            data: [],
+          };
+        }
+
+        const headers = (jsonData[0] as unknown[]).map((h, idx) => 
+          h !== undefined && h !== null && String(h).trim() !== '' 
+            ? String(h) 
+            : `Column_${idx + 1}`
+        );
+        
+        const data = jsonData.slice(1).map((row) => {
+          const rowData: Record<string, unknown> = {};
+          headers.forEach((header, idx) => {
+            rowData[header] = (row as unknown[])[idx];
+          });
+          return rowData;
+        });
+
+        return {
+          name: sheetName,
+          rowCount: data.length,
+          columnCount: headers.length,
+          headers,
+          data,
+        };
+      });
+
+      const result: ExcelProcessResult = {
+        success: true,
+        fileName: req.file.originalname,
+        fileSize: req.file.size,
+        sheets,
+        processingTime: Date.now() - startTime,
+      };
+
+      return res.json(result);
+
+    } catch (error) {
+      console.error('Error processing Excel file:', error);
+      const result: ExcelProcessResult = {
+        success: false,
+        fileName: req.file?.originalname || '',
+        fileSize: req.file?.size || 0,
+        sheets: [],
+        processingTime: Date.now() - startTime,
+        error: error instanceof Error ? error.message : 'Failed to process Excel file.',
+      };
+      return res.status(500).json(result);
+    }
+  });
+
+  app.use((err: Error, req: Express.Request, res: Express.Response, next: Express.NextFunction) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({
+          success: false,
+          fileName: '',
+          fileSize: 0,
+          sheets: [],
+          processingTime: 0,
+          error: 'File size exceeds the 10MB limit.',
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        fileName: '',
+        fileSize: 0,
+        sheets: [],
+        processingTime: 0,
+        error: err.message,
+      });
+    }
+    
+    if (err) {
+      return res.status(400).json({
+        success: false,
+        fileName: '',
+        fileSize: 0,
+        sheets: [],
+        processingTime: 0,
+        error: err.message,
+      });
+    }
+    
+    next();
+  });
 
   return httpServer;
 }
